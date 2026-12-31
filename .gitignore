@@ -1,0 +1,26 @@
+# --- 模型 / LoRA / 输出（不入库）---
+models/
+models_ov/
+loras/
+output/
+*.safetensors
+*.ckpt
+*.gguf
+*.onnx
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.mp4
+
+# --- 二进制（按 README 从 stable-diffusion.cpp 官方 release 获取）---
+*.exe
+*.dll
+
+# --- Python 环境与缓存（用 setup_openvino_env.ps1 重建）---
+openvino/venv/
+openvino/tools/convert-venv/
+openvino/cache/
+openvino/tools/_work/
+__pycache__/
+*.pyc
