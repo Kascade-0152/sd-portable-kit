@@ -1,6 +1,6 @@
 # SD Portable Kit — Intel Arc 文生图便携包 / Portable Text-to-Image Kit for Intel Arc
 
-**OpenVINO GPU · Vulkan GPU · CPU 三后端 / Three backends**
+**OpenVINO GPU · Vulkan GPU · CPU 三后端（Windows）+ macOS / Apple Silicon（Metal GPU · CPU）/ Three backends on Windows + Metal/CPU on Apple Silicon**
 
 一套 Windows 下开箱即用的文生图工作流：主引擎 OpenVINO GenAI（Intel Arc 核显 XMX），回退引擎 stable-diffusion.cpp（Vulkan / CPU），中文交互启动器 + 网页版 UI + 模型自动下载脚本。
 A ready-to-run Windows text-to-image toolkit: OpenVINO GenAI as the primary engine (Intel Arc iGPU XMX), stable-diffusion.cpp (Vulkan / CPU) as fallback, with an interactive launcher, a local WebUI and a model downloader.
@@ -26,6 +26,7 @@ sd-portable-kit/
 │     ├─ convert_to_diffusers.py
 │     └─ sd15-diffusers-config/   （离线转换用 diffusers 配置）
 ├─ webui/                   sd_webui.py + index.html + 启动网页版UI.bat（127.0.0.1:8765）
+├─ macos/                   Apple Silicon（M1–M6）用：get_sdcpp_macos.sh（下载官方 macOS arm64 Metal 包）+ sd_launch_mac.sh（Metal / CPU 启动器）
 └─ models/  models_ov/  loras/  output/  openvino/cache/   （空文件夹骨架，内含放置说明）
 ```
 
@@ -39,6 +40,29 @@ sd-portable-kit/
 | **[1] OpenVINO GPU** | OpenVINO GenAI 2026.5.1 | Intel Arc iGPU (XMX)；`--device CPU` 可纯 CPU | SD1.5（+ 可选 Z-Image-Turbo） | 512² 20步 **2.3 s** |
 | **[2] Legacy Vulkan** | stable-diffusion.cpp | GPU (Vulkan) | SD1.5 + SDXL | 512² 10步 11.2 s；SDXL 1024² 28步 119.2 s |
 | **[3] Legacy CPU** | stable-diffusion.cpp | CPU | SD1.5 + SDXL | 最慢，仅回退 / slow fallback（≈20 s/步） |
+
+## macOS / Apple Silicon（M6 等 M 系列）— Metal GPU / CPU
+
+> Apple 芯片上 **OpenVINO 不可用**（Intel 专有），也不需要 Vulkan：stable-diffusion.cpp 上游原生支持 **Metal**，官方每个 release 都带 macOS arm64 二进制（已核查：其 `libstable-diffusion.dylib` 含 `ggml_metal_*`、`MTLCreateSystemDefaultDevice`、`newLibraryWithSource` 等 Metal 后端符号，Metal 内核运行时针对当前 GPU 编译 → M6 的 12 核 GPU 自动生效）。
+> On Apple Silicon, OpenVINO is unavailable (Intel-only) and Vulkan is not needed: upstream stable-diffusion.cpp ships a native **Metal** build for macOS arm64 in every release.
+
+```bash
+bash macos/get_sdcpp_macos.sh          # 下载官方 macOS arm64 包（Metal）→ bin/mac/
+# 把模型放进 models/（SD1.5 / SDXL 单文件 .safetensors 或 .gguf）
+bash macos/sd_launch_mac.sh            # 交互菜单：选模型 → [1] Metal GPU / [2] CPU → 提示词/尺寸/步数
+bash macos/sd_launch_mac.sh animagine-xl-4.0-opt.safetensors metal "1girl, smile" 1024 1024 28 42 1
+```
+- 两种模式 / Two modes：**[1] Metal GPU**（Apple GPU，推荐）· **[2] CPU**（回退）
+- 可选环境变量：`SD_EXTRA_ARGS="--diffusion-fa"`（追加 sd.cpp 参数，如 flash attention）、`SD_NO_VAE_TILING=1`、`SD_NO_OPEN=1`
+- 自行编译 / Build from source：`xcode-select --install && cmake -B build -DSD_METAL=ON && cmake --build build --config Release`
+- LoRA：放到 `loras/`，提示词里写 `<lora:名字:0.8>`（自动加 `--lora-model-dir loras`）；SDXL 若放了 `models/sdxl_vae-fp16-fix.safetensors` 会自动带 `--vae`
+
+**M6 建议 / Tips for Apple M6**
+- M6：12 核 GPU（每核带 Neural Accelerator）、最高 32GB 统一内存（170 GB/s；16GB 版 153 GB/s）——Metal 后端直接使用 GPU 与统一内存
+- 16GB 版：优先 SD1.5 或 GGUF 量化权重（q8_0 / q4_k），保留默认 `--vae-tiling`，可试 `SD_EXTRA_ARGS="--diffusion-fa"`
+- 24GB / 32GB 版：SDXL fp16 1024×1024 28 步没有压力
+- 上游 `docs/build.md` 提醒 Metal 在超大矩阵上仍有效能问题，超大模型（FLUX / Qwen-Image 等）在 Mac 上可能不如 SD1.5 / SDXL / Z-Image 顺
+- ⚠️ 作者本机是 Windows + Intel Arc，macOS 脚本与上述建议 **未在真机实测** / not tested on a real Mac by the author
 
 ## 准备 / Setup
 
